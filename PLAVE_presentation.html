@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="ko"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PLAVE 기업 분석 · Interactive</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0b0b0b;
+    --surface:#141414;
+    --surface-2:#1b1b1b;
+    --line:rgba(255,255,255,.14);
+    --line-soft:rgba(255,255,255,.08);
+    --text:#ffffff;
+    --sub:#c9c9c9;
+    --muted:#8a8a8a;
+    --accent:#db1d64;
+    --accent-dim:rgba(219,29,100,.14);
+    --warn:#ffd27a;
+    --en:'Montserrat','Malgun Gothic',sans-serif;
+    /* 웹폰트를 못 불러오면(오프라인) 기기의 기본 고딕체로 표시 */
+    --ko:'Pretendard Variable',Pretendard,-apple-system,'Malgun Gothic','Apple SD Gothic Neo',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#000;color:var(--text);font-family:var(--ko);overflow:hidden;-webkit-font-smoothing:antialiased}
+  /* 줄바꿈은 단어 단위 — 한국어 단어가 중간에서 끊기지 않게 */
+  body{word-break:keep-all;overflow-wrap:break-word}
+  .stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  .deck{width:1280px;height:720px;flex:0 0 auto;position:relative;transform-origin:center center}
+
+  .slide{position:absolute;inset:0;background:var(--bg);overflow:hidden;
+    opacity:0;pointer-events:none;transition:opacity .5s ease;display:flex;flex-direction:column}
+  .slide.active{opacity:1;pointer-events:auto}
+  .slide.active .reveal{animation:up .7s cubic-bezier(.2,.7,.2,1) both}
+  .slide.active .reveal.d1{animation-delay:.08s}
+  .slide.active .reveal.d2{animation-delay:.16s}
+  .slide.active .reveal.d3{animation-delay:.24s}
+  @keyframes up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+
+  /* top bar — mirrors site header */
+  .topbar{height:64px;flex:0 0 64px;display:flex;align-items:center;justify-content:space-between;padding:0 48px;border-bottom:1px solid var(--line)}
+  .wordmark{font-family:var(--en);font-weight:900;font-size:26px;letter-spacing:-.02em;color:#fff;transform:skewX(-6deg)}
+  .menu{display:flex;gap:30px;font-family:var(--en);font-size:13px;font-weight:500;letter-spacing:.03em;color:rgba(255,255,255,.55)}
+  .menu span.on{color:#fff;font-weight:700;position:relative}
+  .menu span.on::after{content:"";position:absolute;left:0;right:0;bottom:-23px;height:2px;background:var(--accent)}
+
+  .body{flex:1;padding:44px 72px 0;display:flex;flex-direction:column;position:relative;min-height:0}
+  .foot{height:44px;flex:0 0 44px;display:flex;align-items:center;justify-content:space-between;padding:0 48px;font-size:11.5px;color:var(--muted);letter-spacing:.02em}
+  .foot .pg{font-family:var(--en);font-weight:600;color:var(--sub)}
+  .foot .pg b{color:var(--accent)}
+
+  /* titles */
+  .kicker{font-family:var(--en);font-weight:600;font-size:12px;letter-spacing:.28em;color:var(--accent);text-transform:uppercase;margin-bottom:12px;display:flex;align-items:center;gap:12px}
+  .kicker::before{content:"";width:22px;height:2px;background:var(--accent)}
+  .title-en{font-family:var(--en);font-weight:600;font-size:46px;line-height:1.05;letter-spacing:-.01em;text-transform:uppercase;color:#fff}
+  .title-ko{font-size:19px;font-weight:500;color:var(--sub);margin-top:10px;margin-bottom:28px;display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+  .pink{color:var(--accent)}
+  p,li{font-size:15.5px;line-height:1.75;color:var(--sub)}
+  b,strong{color:#fff;font-weight:600}
+  h3{font-size:18px;font-weight:700;color:#fff;margin-bottom:8px;letter-spacing:-.01em}
+
+  /* 인터랙션 안내 칩 — 발표자가 어디를 누르면 되는지 표시 */
+  .try{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--accent);border:1px solid rgba(219,29,100,.55);padding:3px 9px;line-height:1.4}
+  .try::before{content:"● ";font-size:8px;vertical-align:2px}
+  /* 원자료 대조가 필요한 항목 */
+  .verify{display:inline-block;font-size:10.5px;font-weight:700;color:var(--warn);border:1px solid rgba(255,210,122,.5);padding:0 6px;margin-left:6px;line-height:1.6;vertical-align:1px;white-space:nowrap}
+  .src{font-size:11.5px;color:var(--muted);line-height:1.6}
+
+  /* grids & blocks */
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:1fr 1fr}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  .g5{grid-template-columns:repeat(5,1fr)}
+  .box{background:var(--surface);border:1px solid var(--line-soft);padding:22px 22px;position:relative}
+  .box p{font-size:14px;line-height:1.7}
+  .box .lbl{font-family:var(--en);font-size:11px;font-weight:700;letter-spacing:.2em;color:var(--accent);text-transform:uppercase;margin-bottom:10px;display:block}
+  .box.accent{border-top:2px solid var(--accent)}
+  ul.dash{list-style:none}
+  ul.dash li{position:relative;padding-left:16px;margin-bottom:6px;font-size:14.5px}
+  ul.dash li::before{content:"";position:absolute;left:0;top:12px;width:7px;height:1px;background:var(--accent)}
+  .note{font-size:11.5px;color:var(--muted);margin-top:auto;padding-bottom:6px}
+
+  /* cover */
+  .cover .body{align-items:center;justify-content:center;text-align:center;padding-top:0}
+  .cover .hero{font-family:var(--en);font-weight:600;font-size:110px;line-height:1;color:var(--accent);letter-spacing:.01em}
+  .cover .hero-sub{font-family:var(--en);font-weight:500;font-size:20px;letter-spacing:.32em;color:#fff;margin-top:22px;text-transform:uppercase}
+  .cover .desc{font-size:17px;color:#e8e8e8;margin-top:34px;line-height:1.8}
+  .cover .meta{display:flex;gap:0;margin-top:46px;border:1px solid var(--line)}
+  .cover .meta div{padding:12px 26px;font-size:13px;color:var(--muted);border-right:1px solid var(--line)}
+  .cover .meta div:last-child{border-right:0}
+  .cover .meta b{font-weight:500;margin-left:8px}
+
+  /* cover background video */
+  .bgvideo{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;opacity:0;transition:opacity 1.2s ease}
+  .bgvideo.playing{opacity:1}
+  /* 영상은 사방 4px 안쪽에 배치: 슬라이드를 축소하면 브라우저가 영상을 테두리 밖 1px까지 그려
+     어두운 막이 덮지 못한 밝은 선이 생기므로, 그 1px이 막 안쪽에 들어오도록 여유를 둠 */
+  .bgvideo video{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);object-fit:cover}
+  .bgvideo iframe,.bgvideo #ytbg{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform:translate(-50%,-50%) scale(1.22);border:0}
+  .bgvideo::after{content:"";position:absolute;inset:0;background:
+      radial-gradient(ellipse at center,rgba(11,11,11,.6) 0%,rgba(11,11,11,.85) 75%),
+      linear-gradient(180deg,rgba(11,11,11,.7) 0%,transparent 25%,transparent 75%,rgba(11,11,11,.85) 100%)}
+  .slide.has-video > *:not(.bgvideo){position:relative;z-index:2}
+  .slide.has-video .meta{background:rgba(11,11,11,.55);backdrop-filter:blur(4px)}
+
+  /* section divider */
+  .divider .body{justify-content:center}
+  .divider .num{font-family:var(--en);font-weight:600;font-size:150px;line-height:1;color:var(--accent)}
+  .divider .big{font-family:var(--en);font-weight:600;font-size:60px;text-transform:uppercase;line-height:1.05;margin-top:16px}
+  .divider .ko{font-size:20px;color:var(--sub);margin-top:14px}
+
+  /* agenda */
+  .agenda{border-top:1px solid var(--line)}
+  .agenda .row{display:grid;grid-template-columns:90px 300px 1fr;align-items:center;padding:17px 4px;border-bottom:1px solid var(--line)}
+  .agenda .n{font-family:var(--en);font-weight:600;font-size:22px;color:var(--accent)}
+  .agenda .en{font-family:var(--en);font-weight:600;font-size:20px;text-transform:uppercase}
+  .agenda .ko{font-size:15px;color:var(--sub)}
+  .agenda .row{cursor:pointer;background:var(--bg);position:relative;
+    transition:transform .2s ease,box-shadow .2s ease,background-color .2s ease}
+  .agenda .row:hover,.agenda .row:focus-visible{transform:translateY(-4px);
+    box-shadow:0 6px 20px rgba(255,255,255,.22);background:var(--surface);outline:none;z-index:1}
+
+  /* ── 선택 전환 공통 (레버 · 탭) ── */
+  .lv-panels{position:relative}
+  .lv-panel{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .35s ease,visibility 0s .35s}
+  .lv-panel.on{opacity:1;visibility:visible;transition:opacity .35s ease}
+
+  /* 세로 레버 (PDF 사례 2) */
+  .lever{display:flex;gap:18px;align-items:flex-start;outline:none;--row:52px}
+  .lv-track{position:relative;width:6px;height:calc(var(--n,4) * var(--row));background:var(--line);border-radius:3px;flex:0 0 6px}
+  .lv-knob{position:absolute;left:50%;width:22px;height:22px;border-radius:50%;background:var(--accent);
+    box-shadow:0 0 0 5px rgba(219,29,100,.22);top:calc(var(--i,0) * var(--row) + (var(--row) - 22px) / 2);
+    transform:translateX(-50%);transition:top .32s cubic-bezier(.3,.7,.2,1)}
+  .lv-opts{display:flex;flex-direction:column}
+  .lv-opts button{height:var(--row);background:none;border:0;color:var(--muted);font:600 17px var(--ko);text-align:left;cursor:pointer;padding:0 4px;transition:color .2s;white-space:nowrap}
+  .lv-opts button small{display:block;font:600 10.5px var(--en);letter-spacing:.16em;color:inherit;opacity:.7;margin-top:-2px}
+  .lv-opts button:hover{color:var(--sub)}
+  .lv-opts button.on{color:#fff}
+  .lever:focus-visible .lv-knob,.lv-opts button:focus-visible{outline:2px solid rgba(255,255,255,.5);outline-offset:3px}
+
+  /* 연도 탭 (PDF 사례 1·4) */
+  .tabs{display:inline-flex;border:1px solid var(--line);align-self:flex-start}
+  .tabs button{background:none;border:0;border-right:1px solid var(--line);color:var(--muted);font:600 17px var(--en);padding:10px 30px;cursor:pointer;transition:background-color .2s,color .2s}
+  .tabs button:last-child{border-right:0}
+  .tabs button:hover{color:#fff}
+  .tabs button.on{background:var(--accent);color:#fff}
+
+  /* members (lever) */
+  .mem-wrap{display:grid;grid-template-columns:300px 150px 1fr;gap:34px;height:408px}
+  .mem-photo{background:repeating-linear-gradient(135deg,#1c1c1c 0 10px,#171717 10px 20px);border:1px solid var(--line-soft);overflow:hidden}
+  .mem-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 4%}
+  .mem-photo .ini{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 120px var(--en);color:rgba(255,255,255,.07)}
+  .mem-info .lv-panels{height:150px}
+  .mi-en{font:600 13px var(--en);letter-spacing:.3em;color:var(--accent)}
+  .mi-nm{font-size:54px;font-weight:800;line-height:1.15;margin-top:6px}
+  .role{display:inline-block;font:700 11px var(--en);letter-spacing:.18em;color:#fff;background:var(--accent);padding:3px 9px;margin-top:10px}
+  .role.ghost{background:none;border:1px solid var(--line);color:var(--muted)}
+  .mi-traits{border-top:1px solid var(--line);padding-top:16px}
+  .mi-traits li{font-size:14.5px}
+
+  /* timeline (tabs) */
+  .yr-panels{height:330px;margin-top:22px;border-top:1px solid var(--line)}
+  .yr-view{display:grid;grid-template-columns:400px 1fr;gap:48px;padding-top:26px}
+  .yr-big{font:600 110px/1 var(--en);color:#fff;letter-spacing:-.02em}
+  .yr-head{font-size:24px;font-weight:700;color:var(--accent);margin-top:14px}
+  .yr-metric{margin-top:16px;font-size:14.5px;color:var(--sub)}
+  .yr-list li{font-size:16px;padding:9px 0 9px 18px;margin:0;border-bottom:1px solid var(--line-soft)}
+  .yr-list li::before{top:22px}
+  .yr-list li b{color:var(--accent);font-weight:700;margin-right:6px;font-family:var(--en)}
+
+  /* KPI (hover chart, PDF 사례 5) */
+  .kpi-wrap{display:grid;grid-template-columns:440px 1fr;gap:44px;height:410px}
+  .chart{border:1px solid var(--line-soft);background:var(--surface);padding:20px 24px 16px;display:flex;flex-direction:column}
+  .ch-title{font-size:14px;font-weight:600;color:#fff}
+  .ch-title span{color:var(--muted);font-weight:400;font-size:12px}
+  .ch-area{flex:1;position:relative;margin:16px 0 0 34px;border-left:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;align-items:flex-end;justify-content:space-around}
+  .ch-grid{position:absolute;left:0;right:0;border-top:1px dashed var(--line-soft)}
+  .ch-grid span{position:absolute;left:-34px;top:-8px;font:500 11px var(--en);color:var(--muted);width:28px;text-align:right}
+  .bar-col{position:relative;width:110px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;cursor:pointer;outline:none}
+  .bar{width:72px;height:0;background:#3a3a3a;transition:height .9s cubic-bezier(.2,.7,.2,1),background-color .2s}
+  .slide.active .bar{height:var(--h)}
+  .bar-col .bv{font:600 14px var(--en);color:var(--sub);margin-bottom:6px;transition:color .2s}
+  .bar-col .bl{position:absolute;bottom:-44px;font-size:12.5px;color:var(--sub);text-align:center;line-height:1.35;white-space:nowrap}
+  .bar-col .bl span{color:var(--muted);font:500 11px var(--en)}
+  .bar-col.on .bar{background:var(--accent)}
+  .bar-col.on .bv{color:#fff}
+  .ch-src{margin-top:52px}
+  .readout{border-top:2px solid var(--accent);background:var(--surface);padding:24px 28px;min-height:192px}
+  .ro-v{font:600 58px/1.05 var(--en);color:#fff;letter-spacing:-.01em}
+  .ro-v small{font:600 20px var(--ko);color:var(--accent);margin-left:6px}
+  .ro-l{font-size:17px;font-weight:700;color:#fff;margin-top:12px}
+  .ro-s{font-size:13.5px;color:var(--muted);margin-top:4px}
+  .readout.flash .ro-v{animation:flash .35s ease}
+  @keyframes flash{from{opacity:.2;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .tiles{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);border-left:1px solid var(--line);margin-top:16px}
+  .tile{padding:14px 18px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);cursor:pointer;outline:none;transition:background-color .2s}
+  .tile .tv{font:600 22px var(--en);color:#fff}
+  .tile .tl{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .tile.on{background:var(--accent-dim)}
+  .tile.on .tv{color:var(--accent)}
+
+  /* pipeline */
+  .pipe{display:grid;grid-template-columns:repeat(5,1fr);gap:0;border:1px solid var(--line)}
+  .step{padding:22px 18px;border-right:1px solid var(--line);position:relative;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer;transition:background-color .2s}
+  .step:last-child{border-right:0}
+  .step:hover,.step:focus-visible{background:var(--surface);outline:none}
+  .step .n{font-family:var(--en);font-weight:700;font-size:11px;letter-spacing:.2em;color:var(--accent)}
+  .step h3{font-size:17px;margin-top:8px}
+  .step .en{font-family:var(--en);font-size:11px;color:var(--muted);letter-spacing:.08em;margin-bottom:8px}
+  .step p{font-size:13px;line-height:1.65}
+  .step .more{display:inline-block;margin-top:10px;font:700 11px var(--en);letter-spacing:.12em;color:var(--accent)}
+  .step:not(:last-child)::after{content:"";position:absolute;right:-6px;top:50%;width:10px;height:10px;background:var(--bg);border-top:1px solid var(--accent);border-right:1px solid var(--accent);transform:translateY(-50%) rotate(45deg);z-index:2}
+
+  /* 세부 패널 (PDF 사례 3) — 주변은 어둡게, 흐림 효과 없음 */
+  .dim{position:absolute;inset:0;background:rgba(0,0,0,.62);opacity:0;pointer-events:none;transition:opacity .3s;z-index:20}
+  .sheet{position:absolute;left:48px;right:48px;bottom:0;height:62%;background:#161616;border-top:2px solid var(--accent);
+    transform:translateY(102%);transition:transform .38s cubic-bezier(.2,.7,.2,1);z-index:21;padding:30px 44px;display:grid;grid-template-columns:260px 1fr;gap:40px}
+  .slide.sheet-open .dim{opacity:1;pointer-events:auto}
+  .slide.sheet-open .sheet{transform:none}
+  .sheet .s-n{font:700 12px var(--en);letter-spacing:.22em;color:var(--accent)}
+  .sheet .s-t{font-size:34px;font-weight:800;margin-top:8px}
+  .sheet .s-en{font:600 13px var(--en);letter-spacing:.14em;color:var(--muted);margin-top:4px}
+  .sheet .s-desc{font-size:16px;color:#e6e6e6;line-height:1.75}
+  .sheet ul{margin-top:14px}
+  .sheet .src{margin-top:12px}
+  .sheet .close{position:absolute;top:16px;right:18px;background:none;border:1px solid var(--line);color:#fff;font:600 12px var(--en);padding:6px 12px;cursor:pointer}
+  .sheet .close:hover{border-color:var(--accent);color:var(--accent)}
+  .sheet .s-nav{display:flex;gap:8px;margin-top:18px}
+  .sheet .s-nav button{background:none;border:1px solid var(--line);color:var(--sub);font:600 12px var(--en);padding:6px 12px;cursor:pointer}
+  .sheet .s-nav button:hover{color:#fff;border-color:#fff}
+
+  /* business (lever) */
+  .biz-wrap{display:grid;grid-template-columns:190px 1fr;gap:40px;height:260px}
+  .biz-wrap .lv-panels{border-left:1px solid var(--line);padding-left:40px}
+  .biz-view{padding-left:40px}
+  .biz-view .bt{font:600 13px var(--en);letter-spacing:.24em;color:var(--accent)}
+  .biz-view h3{font-size:30px;margin:6px 0 10px}
+  .biz-view .bd{font-size:16px;color:#e6e6e6}
+  .biz-view ul{margin-top:12px}
+
+  /* table */
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:13px 16px;border-bottom:1px solid var(--line-soft);text-align:left;font-size:14.5px;color:var(--sub)}
+  thead th{font-family:var(--en);font-size:11.5px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line)}
+  thead th.pk{color:var(--accent)}
+  td:first-child{color:#fff;font-weight:600;width:20%}
+  td.hl{color:#fff;background:rgba(219,29,100,.06)}
+
+  /* swot */
+  .swot{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);border-left:1px solid var(--line)}
+  .swot > div{padding:24px 26px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .swot .L{font-family:var(--en);font-weight:600;font-size:40px;line-height:1;color:var(--accent);display:inline-block;width:46px}
+  .swot .head{display:flex;align-items:baseline;gap:6px;margin-bottom:12px}
+  .swot .head span{font-family:var(--en);font-size:13px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#fff}
+  .swot .head em{font-style:normal;color:var(--muted);font-size:13px;margin-left:6px}
+
+  /* 클릭할 때마다 하나씩 등장 (PDF p25) */
+  .step-in{opacity:0;transform:translateY(12px);transition:opacity .45s ease,transform .45s ease}
+  .step-in.shown{opacity:1;transform:none}
+  .swot > div.step-in{opacity:.08}
+  .swot > div.step-in.shown{opacity:1}
+
+  /* company */
+  .facts{border-top:1px solid var(--line)}
+  .facts .r{display:grid;grid-template-columns:120px 1fr;padding:13px 0;border-bottom:1px solid var(--line-soft);font-size:14.5px}
+  .facts .k{font-family:var(--en);font-size:11.5px;font-weight:700;letter-spacing:.16em;color:var(--muted);text-transform:uppercase;padding-top:2px}
+  .facts .v{color:#fff}
+  .slogan{font-family:var(--en);font-weight:600;font-size:34px;color:var(--accent);line-height:1.1}
+
+  .statement{font-size:24px;font-weight:600;line-height:1.6;color:#fff;letter-spacing:-.01em}
+
+  /* nav controls */
+  .ctrl{position:fixed;bottom:16px;right:20px;display:flex;align-items:center;gap:8px;z-index:10;font-family:var(--en)}
+  .ctrl button{background:transparent;border:1px solid rgba(255,255,255,.25);color:#fff;width:34px;height:34px;cursor:pointer;font-size:15px}
+  .ctrl button:hover{border-color:var(--accent);color:var(--accent)}
+  .ctrl button.edit{width:auto;padding:0 10px;font:600 12px var(--ko)}
+  .progress{position:fixed;top:0;left:0;height:2px;background:var(--accent);z-index:10;transition:width .35s ease}
+  .hint{position:fixed;bottom:24px;left:20px;font-size:11.5px;color:#666}
+
+  /* 편집 모드 (PDF p23) */
+  .edit-bar{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:30;display:none;align-items:center;gap:12px;
+    background:#1b1b1b;border:1px solid var(--accent);padding:8px 10px 8px 16px;font-size:13px;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  .edit-bar button{background:var(--accent);border:0;color:#fff;font:600 13px var(--ko);padding:6px 14px;cursor:pointer}
+  .edit-bar button.ghost{background:none;border:1px solid var(--line)}
+  body.editing .edit-bar{display:flex}
+  body.editing [contenteditable="true"]{outline:1px dashed rgba(219,29,100,.6);outline-offset:6px;cursor:text}
+
+  @media print{
+    html,body{overflow:visible;height:auto;background:var(--bg)}
+    .stage{position:static;display:block}
+    .deck{transform:none!important;height:auto}
+    .slide{position:relative;opacity:1;page-break-after:always;height:720px}
+    .reveal{animation:none!important}
+    .step-in{opacity:1!important;transform:none!important}
+    .ctrl,.progress,.hint,.edit-bar{display:none}
+    @page{size:1280px 720px;margin:0}
+  }
+
+</style>
+</head>
+<body class="">
+<div class="progress" id="progress"></div>
+<div class="edit-bar" id="editBar">✎ 편집 모드 — 글자를 눌러 직접 고치세요
+  <button class="ghost" id="editCancel">닫기 (Esc)</button><button id="editDone">완료 · HTML 내려받기</button></div>
+<div class="stage"><div class="deck" id="deck">
+
+<!-- 1 COVER -->
+<section class="slide cover has-video active" data-sec="">
+  <div class="bgvideo" id="bgvideo">
+    <video id="covervid" data-src="videos/cover.mp4" muted="" playsinline="" autoplay="" preload="auto"></video>
+  </div>
+  <div class="body">
+    <div class="hero reveal">PLAVE</div>
+    <div class="hero-sub reveal d1">Virtual Idol · Case Study</div>
+    <p class="desc reveal d2">게임 엔진 기반 실시간 그래픽으로 K-POP의 문법을 바꾼<br>버추얼 보이그룹 플레이브와 소속사 블래스트(VLAST) 분석</p>
+    <div class="meta reveal d3">
+      <div>대상<b>PLAVE · VLAST</b></div>
+      <div>범위<b>2022 – 2025</b></div>
+      <div>작성<b>2026.11</b></div>
+    </div>
+  </div>
+</section>
+
+<!-- 2 AGENDA -->
+<section class="slide" data-sec="">
+  <div class="body">
+    <div class="kicker reveal">Contents</div>
+    <div class="title-en reveal">Agenda</div>
+    <div class="title-ko reveal">목차 <span class="try">항목을 누르면 해당 파트로 이동</span></div>
+    <div class="agenda reveal d1">
+      <div class="row" role="button" tabindex="0"><div class="n">01</div><div class="en">About PLAVE</div><div class="ko">그룹 정체성 · 멤버 구성</div></div>
+      <div class="row" role="button" tabindex="0"><div class="n">02</div><div class="en">History</div><div class="ko">연혁 타임라인 · 핵심 지표</div></div>
+      <div class="row" role="button" tabindex="0"><div class="n">03</div><div class="en">Technology</div><div class="ko">실시간 모션캡처 파이프라인 · 자체 도구</div></div>
+      <div class="row" role="button" tabindex="0"><div class="n">04</div><div class="en">VLAST</div><div class="ko">기업 개요 · 투자 · 비즈니스 모델</div></div>
+      <div class="row" role="button" tabindex="0"><div class="n">05</div><div class="en">Insight</div><div class="ko">경쟁력 비교 · SWOT · 시사점</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- DIVIDER 01 -->
+<section class="slide divider" data-sec="PLAVE">
+  <div class="body">
+    <div class="num reveal">01</div>
+    <div class="big reveal d1">About PLAVE</div>
+    <div class="ko reveal d2">실제 사람이 노래하고 춤추는, 가상의 얼굴을 가진 5인조</div>
+  </div>
+</section>
+
+<!-- OVERVIEW -->
+<section class="slide" data-sec="PLAVE">
+  <div class="body">
+    <div class="kicker reveal">01 · Overview</div>
+    <div class="title-en reveal">Who is <span class="pink">PLAVE</span></div>
+    <div class="title-ko reveal">플레이브는 어떤 그룹인가</div>
+    <div class="grid g2 reveal d1" style="gap:40px">
+      <div>
+        <p class="statement">멤버의 <span class="pink">움직임 · 표정 · 목소리</span>가<br>3D 캐릭터에 실시간으로 반영되는<br>버추얼 보이그룹</p>
+        <p style="margin-top:22px">VLAST(블래스트)가 기획한 5인조 그룹으로, 작사·작곡·안무에 멤버가 직접 참여하는 <b>자체 프로듀싱</b> 그룹이라는 점이 기존 버추얼 IP와의 가장 큰 차이입니다.</p>
+      </div>
+      <div class="facts">
+        <div class="r"><div class="k">Name</div><div class="v">PLAY + RÊVE(꿈) — “꿈을 연주한다”</div></div>
+        <div class="r"><div class="k">Debut</div><div class="v">2023년 3월, 싱글 ‘ASTERUM’</div></div>
+        <div class="r"><div class="k">World</div><div class="v">가상 세계 ‘아스테룸(Asterum)’ 서사 기반</div></div>
+        <div class="r"><div class="k">Fandom</div><div class="v">PLLI (플리)</div></div>
+        <div class="r"><div class="k">Agency</div><div class="v">VLAST (블래스트)</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MEMBERS — 세로 레버로 선택 (PDF 사례 2) -->
+<section class="slide" data-sec="PLAVE">
+  <div class="body">
+    <div class="kicker reveal">01 · Members</div>
+    <div class="title-en reveal">Members</div>
+    <div class="title-ko reveal">멤버 구성</div>
+    <div class="mem-wrap reveal d1">
+      <div class="mem-photo lv-panels" data-for="mem">
+        <div class="lv-panel"><div class="ini">Y</div><img src="images/yejun.webp" alt="예준 공식 프로필 이미지" onerror="this.remove()"></div>
+        <div class="lv-panel"><div class="ini">N</div><img src="images/noah.webp" alt="노아 공식 프로필 이미지" onerror="this.remove()"></div>
+        <div class="lv-panel on"><div class="ini">B</div><img src="images/bamby.webp" alt="밤비 공식 프로필 이미지" onerror="this.remove()"></div>
+        <div class="lv-panel"><div class="ini">E</div><img src="images/eunho.webp" alt="은호 공식 프로필 이미지" onerror="this.remove()"></div>
+        <div class="lv-panel"><div class="ini">H</div><img src="images/hamin.webp" alt="하민 공식 프로필 이미지" onerror="this.remove()"></div>
+      </div>
+      <div class="lever" data-sel="mem" aria-label="멤버 선택" data-cur="2" style="--n: 5; --i: 2;">
+        <div class="lv-track"><span class="lv-knob"></span></div>
+        <div class="lv-opts">
+          <button class="" aria-selected="false">예준<small>YEJUN</small></button>
+          <button class="" aria-selected="false">노아<small>NOAH</small></button>
+          <button aria-selected="true" class="on">밤비<small>BAMBY</small></button>
+          <button aria-selected="false" class="">은호<small>EUNHO</small></button>
+          <button aria-selected="false" class="">하민<small>HAMIN</small></button>
+        </div>
+      </div>
+      <div class="mem-info">
+        <div class="lv-panels" data-for="mem">
+          <div class="lv-panel"><div class="mi-en">YEJUN</div><div class="mi-nm">예준</div><span class="role">LEADER</span></div>
+          <div class="lv-panel"><div class="mi-en">NOAH</div><div class="mi-nm">노아</div><span class="role ghost">MEMBER</span></div>
+          <div class="lv-panel on"><div class="mi-en">BAMBY</div><div class="mi-nm">밤비</div><span class="role ghost">MEMBER</span></div>
+          <div class="lv-panel"><div class="mi-en">EUNHO</div><div class="mi-nm">은호</div><span class="role ghost">MEMBER</span></div>
+          <div class="lv-panel"><div class="mi-en">HAMIN</div><div class="mi-nm">하민</div><span class="role">MAKNAE</span></div>
+        </div>
+        <ul class="dash mi-traits">
+          <li><b>자체 프로듀싱</b> — 곡 작업과 퍼포먼스 구성에 멤버가 직접 참여</li>
+          <li><b>실제 인물 기반</b> — 캐릭터 뒤의 사람이 실시간으로 연기, 라이브 방송에서 즉흥 소통</li>
+          <li><b>익명성 유지</b> — 본체 정보를 비공개로 두어 캐릭터 IP 몰입 보호</li>
+        </ul>
+        <p class="src" style="margin-top:10px">이미지: PLAVE 공식 홈페이지(plave.global) · 멤버별 포지션<span class="verify">확인 필요</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- DIVIDER 02 -->
+<section class="slide divider" data-sec="PLAVE">
+  <div class="body">
+    <div class="num reveal">02</div>
+    <div class="big reveal d1">History</div>
+    <div class="ko reveal d2">데뷔부터 돔 투어까지 숫자로 증명한 3년</div>
+  </div>
+</section>
+
+<!-- TIMELINE — 연도 버튼 연동 (PDF 사례 1·4) -->
+<section class="slide" data-sec="PLAVE">
+  <div class="body">
+    <div class="kicker reveal">02 · History</div>
+    <div class="title-en reveal">Timeline</div>
+    <div class="title-ko reveal">연혁</div>
+    <div class="tabs reveal d1" data-sel="yr" role="tablist" aria-label="연도 선택" data-cur="0" style="--n: 4; --i: 0;">
+      <button class="on" role="tab" aria-selected="true">2022</button><button role="tab" class="" aria-selected="false">2023</button><button role="tab" aria-selected="false" class="">2024</button><button role="tab" aria-selected="false" class="">2025</button>
+    </div>
+    <div class="yr-panels lv-panels reveal d2" data-for="yr">
+      <div class="lv-panel yr-view on">
+        <div><div class="yr-big">2022</div><div class="yr-head">회사 독립</div><div class="yr-metric">MBC <b>최초 사내벤처</b> 출신 스타트업</div></div>
+        <ul class="dash yr-list">
+          <li>MBC 최초 사내벤처로 선정된 VLAST가 <b>독립 법인으로 분사</b></li>
+          <li>게임 엔진 기반 실시간 그래픽을 내세운 <b>버추얼 엔터테인먼트</b> 사업 본격화</li>
+        </ul>
+      </div>
+      <div class="lv-panel yr-view">
+        <div><div class="yr-big">2023</div><div class="yr-head">데뷔</div><div class="yr-metric">싱글 <b>‘ASTERUM’</b>으로 첫발</div></div>
+        <ul class="dash yr-list">
+          <li>싱글 ‘ASTERUM’으로 정식 데뷔</li>
+          <li>프리 시리즈 A 약 20억 원 투자 유치 (DSC인베스트먼트·슈미트 등)</li>
+          <li>유튜브·라이브 방송 중심으로 팬덤 <b>PLLI</b> 형성</li>
+        </ul>
+      </div>
+      <div class="lv-panel yr-view">
+        <div><div class="yr-big">2024</div><div class="yr-head">음악방송 1위</div><div class="yr-metric">버추얼 그룹의 <b>지상파 1위</b></div></div>
+        <ul class="dash yr-list">
+          <li>쇼 챔피언·쇼! 음악중심 등 <b>음악방송 1위</b></li>
+          <li><b>첫 단독 콘서트</b> 개최</li>
+        </ul>
+      </div>
+      <div class="lv-panel yr-view">
+        <div><div class="yr-big">2025</div><div class="yr-head">밀리언셀러 · 돔 투어</div><div class="yr-metric">초동 <b>100만 장</b> 시대</div></div>
+        <ul class="dash yr-list">
+          <li>3rd 미니 ‘Caligo Pt.1’ 초동 100만 장 돌파</li>
+          <li>빌보드 Global 200 · Global Excl. US 동시 진입</li>
+          <li>아시아 투어 ‘DASH: Quantum Leap’ — 6개 도시, KSPO돔·고척스카이돔 매진</li>
+          <li>Mnet ‘보이즈 2 플래닛’에 버추얼 그룹 최초 프로듀서 참여</li>
+          <li>2nd 싱글 ‘PLBBUU’ 초동 약 110만 장</li>
+        </ul>
+      </div>
+    </div>
+    <p class="note">출처: 공개 보도 종합(Wikipedia “Plave”, KOCCA, Daum 뉴스 등)</p>
+  </div>
+</section>
+
+<!-- KPI — 마우스를 대면 수치 강조 (PDF 사례 5) -->
+<section class="slide" data-sec="PLAVE">
+  <div class="body">
+    <div class="kicker reveal">02 · Key Metrics</div>
+    <div class="title-en reveal">By the Numbers</div>
+    <div class="title-ko reveal">숫자로 보는 PLAVE</div>
+    <div class="kpi-wrap reveal d1">
+      <div class="chart">
+        <div class="ch-title">앨범 초동 판매량 <span>(단위: 만 장)</span></div>
+        <div class="ch-area" aria-label="앨범 초동 판매량 막대그래프">
+          <div class="ch-grid" style="bottom:100%"><span>120</span></div>
+          <div class="ch-grid" style="bottom:66.6%"><span>80</span></div>
+          <div class="ch-grid" style="bottom:33.3%"><span>40</span></div>
+          <div class="bar-col" tabindex="0" data-read="caligo" style="--h:83.3%"><div class="bv">100</div><div class="bar"></div><div class="bl">Caligo Pt.1<br><span>2025.02</span></div></div>
+          <div class="bar-col" tabindex="0" data-read="plbbuu" style="--h:91.7%"><div class="bv">110</div><div class="bar"></div><div class="bl">PLBBUU<br><span>2025.11</span></div></div>
+        </div>
+        <p class="src ch-src">2025년 이전 앨범 초동 수치<span class="verify">확인 필요</span></p>
+      </div>
+      <div>
+        <div class="readout flash" id="readout" aria-live="polite">
+          <div class="ro-v">#1</div><div class="ro-l">음악방송 1위</div><div class="ro-s">쇼 챔피언 · 쇼! 음악중심 등</div>
+        </div>
+        <div class="tiles">
+          <div class="tile" tabindex="0" data-read="tour"><div class="tv">6 cities</div><div class="tl">아시아 투어</div></div>
+          <div class="tile" tabindex="0" data-read="dome"><div class="tv">2 domes</div><div class="tl">국내 최대급 공연장 매진</div></div>
+          <div class="tile" tabindex="0" data-read="bb"><div class="tv">Global 200</div><div class="tl">빌보드 차트 진입</div></div>
+          <div class="tile on" tabindex="0" data-read="no1"><div class="tv">#1</div><div class="tl">음악방송 1위</div></div>
+        </div>
+        <p class="src" style="margin-top:10px">출처: 언론 보도 종합 · 공식 집계(한터·써클차트)와 대조<span class="verify">확인 필요</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- DIVIDER 03 -->
+<section class="slide divider" data-sec="Technology">
+  <div class="body">
+    <div class="num reveal">03</div>
+    <div class="big reveal d1">Real-time<br>Technology</div>
+    <div class="ko reveal d2">모든 콘텐츠는 라이브 모션캡처에서 시작된다</div>
+  </div>
+</section>
+
+<!-- PIPELINE — 단계를 누르면 세부 패널 (PDF 사례 3) -->
+<section class="slide" data-sec="Technology" id="pipeSlide">
+  <div class="body">
+    <div class="kicker reveal">03 · Pipeline</div>
+    <div class="title-en reveal">Motion Capture <span class="pink">Pipeline</span></div>
+    <div class="title-ko reveal">언리얼 엔진 기반 실시간 통합 파이프라인</div><div class="pipe reveal d1"><button class="step" data-sheet="0"><h3>캡처</h3><div class="en">CAPTURE</div><p>마커 수트로 전신 동작, 페이셜 캡처로 표정·립싱크, 라이브 보컬 수집</p><span class="more">DETAIL +</span></button>
+      <button class="step" data-sheet="1"><div class="n">STEP 02</div><h3>보정</h3><div class="en">CALIBRATION</div><p>마커 위치 오차를 바로잡는 자체 캘리브레이션 도구로 노이즈 보정</p><span class="more">DETAIL +</span></button>
+      <button class="step" data-sheet="2"><div class="n">STEP 03</div><h3>리타기팅</h3><div class="en">RETARGETING</div><p>사람의 움직임을 캐릭터 골격에 매핑, 애니메이션 전환 솔루션으로 연결</p><span class="more">DETAIL +</span></button>
+      <button class="step" data-sheet="3"><div class="n">STEP 04</div><h3>실시간 렌더링</h3><div class="en">RENDERING</div><p>언리얼 엔진에서 의상·헤어 시뮬레이션, 이펙트까지 실시간 처리</p><span class="more">DETAIL +</span></button>
+      <button class="step" data-sheet="4"><div class="n">STEP 05</div><h3>송출</h3><div class="en">BROADCAST</div><p>라이브 방송 · 뮤직비디오 · 음악방송 · 콘서트 무대로 동시 활용</p><span class="more">DETAIL +</span></button>
+    </div>
+    <div class="grid g3 reveal d2" style="margin-top:18px">
+      <div class="box"><span class="lbl">One Source Multi Use</span><p>하나의 캡처 데이터로 숏폼·라이브·MV를 모두 생산 → 콘텐츠 단가 절감</p></div>
+      <div class="box"><span class="lbl">Low Latency</span><p>오프라인 렌더링 없이 즉시 송출 → 팬과 실시간 상호작용</p></div>
+      <div class="box"><span class="lbl">Cel-shaded Look</span><p>애니메이션풍 비주얼로 ‘불쾌한 골짜기’를 피하고 친숙함 확보</p></div>
+    </div>
+  </div>
+  <div class="dim" data-close=""></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="파이프라인 단계 세부 내용">
+    <button class="close" data-close="">닫기 ✕</button>
+    <div><div class="s-n">STEP 03</div><div class="s-t">리타기팅</div><div class="s-en">RETARGETING</div>
+      <div class="s-nav"><button data-sheet-step="-1">‹ 이전 단계</button><button data-sheet-step="1">다음 단계 ›</button></div></div>
+    <div><p class="s-desc">사람의 골격 데이터를 비율이 다른 캐릭터 골격에 옮겨 담는 단계입니다. 동작과 동작 사이를 자연스럽게 잇는 애니메이션 전환 솔루션도 자체 개발했습니다.</p><ul class="dash s-pts"><li>사람 골격 → 캐릭터 골격 매핑</li><li>애니메이션 전환 솔루션 — 자체 개발</li><li>손가락 · 군무 디테일 유지</li></ul><p class="src s-src">출처: Epic Games 언리얼 엔진 스포트라이트</p></div>
+  </div>
+</section>
+
+<!-- TECH DEEP DIVE -->
+<section class="slide" data-sec="Technology">
+  <div class="body">
+    <div class="kicker reveal">03 · Deep Dive</div>
+    <div class="title-en reveal">Core Capabilities</div>
+    <div class="title-ko reveal">기술 경쟁력의 핵심 요소</div>
+    <div class="grid g2 reveal d1">
+      <div class="box accent"><span class="lbl">In-house Tools</span><h3>자체 개발 솔루션</h3>
+        <ul class="dash"><li>애니메이션 전환 솔루션 — 동작 사이의 끊김 제거</li><li>마커 캘리브레이션 도구 — 캡처 정확도 향상</li><li>라이브 방송 전용 워크플로 — 장시간 방송 안정성</li></ul></div>
+      <div class="box accent"><span class="lbl">Real-time Physics</span><h3>실시간 시뮬레이션</h3>
+        <ul class="dash"><li>의상·헤어 물리 시뮬레이션을 엔진 내에서 처리</li><li>무대 조명·이펙트 실시간 합성</li><li>후반 작업 의존도를 낮춰 제작 리드타임 단축</li></ul></div>
+      <div class="box accent"><span class="lbl">Performance</span><h3>퍼포먼스 재현</h3>
+        <ul class="dash"><li>군무와 섬세한 손동작까지 실제 안무 그대로 반영</li><li>표정·눈빛으로 ‘살아있는 캐릭터’ 구현</li></ul></div>
+      <div class="box accent"><span class="lbl">Stage</span><h3>공연 기술</h3>
+        <ul class="dash"><li>대형 LED 스크린 기반 돔 규모 콘서트</li><li>현장 라이브 보컬과 실시간 캐릭터 연동</li></ul></div>
+    </div>
+    <p class="note" style="margin-top:12px">출처: Epic Games “Introducing PLAVE: the animated Korean boy band powered by Unreal Engine”</p>
+  </div>
+</section>
+
+<!-- DIVIDER 04 -->
+<section class="slide divider" data-sec="VLAST">
+  <div class="body">
+    <div class="num reveal">04</div>
+    <div class="big reveal d1">VLAST</div>
+    <div class="ko reveal d2">Virtual Entertainment Company</div>
+  </div>
+</section>
+
+<!-- COMPANY -->
+<section class="slide" data-sec="VLAST">
+  <div class="body">
+    <div class="kicker reveal">04 · Company</div>
+    <div class="title-en reveal">About VLAST</div>
+    <div class="title-ko reveal">블래스트 기업 개요</div>
+    <div class="grid g2 reveal d1" style="gap:44px">
+      <div>
+        <div class="slogan">PLAY BEYOND PLAY</div>
+        <p style="margin-top:14px;font-size:15px">블래스트는 Virtual Entertainment 회사로, <b>게임 엔진을 기반으로 실시간 그래픽으로 소통하는 미래</b>를 만들어가고 있습니다.</p>
+        <div class="facts" style="margin-top:22px">
+          <div class="r"><div class="k">CEO</div><div class="v">이성구</div></div>
+          <div class="r"><div class="k">Origin</div><div class="v">MBC 최초 사내벤처 → 2022년 독립</div></div>
+          <div class="r"><div class="k">Business</div><div class="v">버추얼 아티스트 IP · 실시간 3D 콘텐츠</div></div>
+          <div class="r"><div class="k">Address</div><div class="v">서울 마포구 잔다리로 32</div></div>
+        </div>
+      </div>
+      <div>
+        <h3 style="font-family:var(--en);font-size:12px;letter-spacing:.2em;color:var(--muted);text-transform:uppercase">Investment</h3>
+        <div class="box" style="margin-top:12px;border-left:2px solid var(--accent)"><span class="lbl">2023.03</span><p>프리 시리즈 A — 약 <b>20억 원</b> (DSC인베스트먼트 · 슈미트 등)</p></div>
+        <div class="box" style="margin-top:10px;border-left:2px solid var(--accent)"><span class="lbl">2024 – 2025</span><p>후속 라운드 진행, 시리즈 A 단계로 분류</p></div>
+        <div class="box" style="margin-top:10px;border-left:2px solid var(--accent)"><span class="lbl">Total</span><p>CB Insights 기준 6개 라운드, 약 <b>US$5.36M</b><span class="verify">확인 필요</span></p></div>
+        <p class="note" style="margin-top:12px">출처: VLAST 공식 홈페이지 · THE VC · Preqin · CB Insights — 투자 규모는 출처별 차이가 있어 공시와 대조 필요</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- BUSINESS MODEL — 세로 레버 (PDF 사례 2) -->
+<section class="slide" data-sec="VLAST">
+  <div class="body">
+    <div class="kicker reveal">04 · Business Model</div>
+    <div class="title-en reveal">Revenue Streams</div>
+    <div class="title-ko reveal">수익 구조</div><div class="biz-wrap reveal d1"><div class="lever" data-sel="biz" aria-label="사업 영역 선택" style="--row: 58px; --n: 4; --i: 3;" data-cur="3">
+        <div class="lv-opts">
+          <button class="" aria-selected="false">음반 · 음원<small>MUSIC</small></button>
+          <button aria-selected="false" class="">공연<small>LIVE</small></button>
+          <button aria-selected="false" class="">팬덤 · MD<small>FANDOM</small></button>
+          <button aria-selected="true" class="on">IP 협업<small>LICENSING</small></button>
+        </div>
+      </div>
+      <div class="lv-panels" data-for="biz">
+        <div class="lv-panel biz-view"><div class="bt">MUSIC</div><h3>음반 · 음원</h3>
+          <p class="bd">피지컬 앨범 판매와 스트리밍. 팬덤의 구매력이 초동 기록으로 드러나는 영역</p>
+          <ul class="dash"><li>‘Caligo Pt.1’ 초동 100만 장+ (2025.02)</li><li>‘PLBBUU’ 초동 약 110만 장 (2025.11)</li><li>매출 규모<span class="verify">확인 필요</span></li></ul></div>
+        <div class="lv-panel biz-view"><div class="bt">LIVE</div><h3>공연</h3>
+          <p class="bd">LED 스크린과 실시간 렌더링으로 구현하는 대형 단독 공연</p>
+          <ul class="dash"><li>2025 아시아 투어 ‘DASH: Quantum Leap’ — 6개 도시</li><li>KSPO돔 · 고척스카이돔 매진</li><li>관객 수 · 공연 매출<span class="verify">확인 필요</span></li></ul></div>
+        <div class="lv-panel biz-view"><div class="bt">FANDOM</div><h3>팬 플랫폼 · MD</h3>
+          <p class="bd">캐릭터 IP는 외형이 고정돼 굿즈·MD로 옮기기 쉬움</p>
+          <ul class="dash"><li>팬덤 PLLI — 라이브 방송 중심의 고빈도 소통</li><li>캐릭터 기반 굿즈 · 멤버십</li><li>멤버십 규모 · MD 매출<span class="verify">확인 필요</span></li></ul></div>
+        <div class="lv-panel biz-view on"><div class="bt">LICENSING</div><h3>IP 협업</h3>
+          <p class="bd">광고·콜라보·방송 출연 등 캐릭터를 빌려주는 사업</p>
+          <ul class="dash"><li>2025 Mnet ‘보이즈 2 플래닛’ 프로듀서 참여 (방송)</li><li>브랜드 협업 사례 목록<span class="verify">확인 필요</span></li></ul></div>
+      </div>
+    </div>
+    <div class="reveal d2" style="margin-top:26px;border-top:1px solid var(--line);padding-top:20px">
+      <h3>버추얼 IP의 구조적 이점</h3>
+      <div class="grid g3" style="margin-top:10px">
+        <p><span class="pink" style="font-family:var(--en);font-weight:700">01 </span> 외모 노화·건강 이슈에서 자유로운 <b>IP 지속성</b></p>
+        <p><span class="pink" style="font-family:var(--en);font-weight:700">02 </span> 캐릭터 자산의 <b>2차 창작·상품화</b> 확장성</p>
+        <p><span class="pink" style="font-family:var(--en);font-weight:700">03 </span> 기술 파이프라인을 <b>신규 IP에 재사용</b></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- DIVIDER 05 -->
+<section class="slide divider" data-sec="Insight">
+  <div class="body">
+    <div class="num reveal">05</div>
+    <div class="big reveal d1">Insight</div>
+    <div class="ko reveal d2">버추얼 IP는 어떻게 주류 시장에서 경쟁하는가</div>
+  </div>
+</section>
+
+<!-- COMPARISON -->
+<section class="slide" data-sec="Insight">
+  <div class="body">
+    <div class="kicker reveal">05 · Comparison</div>
+    <div class="title-en reveal">Idol vs <span class="pink">Virtual</span></div>
+    <div class="title-ko reveal">기존 아이돌과 PLAVE 비교</div>
+    <table class="reveal d1">
+      <thead><tr><th>구분</th><th>기존 K-POP 아이돌</th><th class="pk">PLAVE (Virtual)</th></tr></thead>
+      <tbody>
+        <tr><td>아티스트 노출</td><td>실물 외모·사생활 노출</td><td class="hl">캐릭터로 노출, 본체 익명성 보호</td></tr>
+        <tr><td>콘텐츠 제작</td><td>촬영·편집 중심, 현장 제약</td><td class="hl">실시간 렌더링, 가상 공간 연출 자유</td></tr>
+        <tr><td>팬 소통</td><td>라이브 방송 · 팬사인회</td><td class="hl">라이브 방송 중심의 고빈도 소통</td></tr>
+        <tr><td>리스크</td><td>스캔들 · 건강 · 병역</td><td class="hl">기술 장애 · 본체 관련 리스크</td></tr>
+        <tr><td>공연</td><td>오프라인 무대 퍼포먼스</td><td class="hl">LED 기반 무대, 돔 공연장 운영 검증</td></tr>
+        <tr><td>IP 확장</td><td>아티스트 개인에 종속</td><td class="hl">게임 · 애니 · MD로 확장 용이</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- SWOT — 클릭할 때마다 하나씩 (PDF p25) -->
+<section class="slide" data-sec="Insight">
+  <div class="body">
+    <div class="kicker reveal">05 · SWOT</div>
+    <div class="title-en reveal">SWOT Analysis</div>
+    <div class="title-ko reveal">SWOT 분석 <span class="try">→ · Enter를 누를 때마다 하나씩</span></div>
+    <div class="swot reveal d1">
+      <div class="step-in"><div class="head"><span class="L">S</span><span>Strength</span><em>강점</em></div><ul class="dash"><li>실력 기반 자체 프로듀싱 + 실시간 기술력</li><li>밀리언셀러·돔 공연으로 검증된 상업성</li></ul></div>
+      <div class="step-in"><div class="head"><span class="L">W</span><span>Weakness</span><em>약점</em></div><ul class="dash"><li>캡처 장비·운영 인력 등 높은 고정비</li><li>단일 IP에 대한 높은 매출 의존도</li></ul></div>
+      <div class="step-in"><div class="head"><span class="L">O</span><span>Opportunity</span><em>기회</em></div><ul class="dash"><li>글로벌 버추얼·애니메이션 팬덤 시장 성장</li><li>게임·웹툰·메타버스 등 IP 확장 채널 다변화</li></ul></div>
+      <div class="step-in"><div class="head"><span class="L">T</span><span>Threat</span><em>위협</em></div><ul class="dash"><li>후발 버추얼 그룹 증가로 경쟁 심화</li><li>AI 생성 캐릭터 확산에 따른 차별화 압력</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- INSIGHT — 클릭할 때마다 하나씩 -->
+<section class="slide" data-sec="Insight">
+  <div class="body">
+    <div class="kicker reveal">05 · Insight</div>
+    <div class="title-en reveal">Key Takeaways</div>
+    <div class="title-ko reveal">시사점 및 전망 <span class="try">→ · Enter를 누를 때마다 하나씩</span></div>
+    <div class="grid g3 reveal d1">
+      <div class="box accent step-in"><span class="lbl">01</span><h3>기술은 수단, 핵심은 사람</h3><p>성공 요인은 캐릭터 뒤 아티스트의 음악성과 소통력. 기술은 이를 증폭하는 도구</p></div>
+      <div class="box accent step-in"><span class="lbl">02</span><h3>IP 기업으로의 진화</h3><p>엔터테인먼트사이자 기술 기업 — 파이프라인 고도화가 곧 신규 IP 출시 역량</p></div>
+      <div class="box accent step-in"><span class="lbl">03</span><h3>시장의 벤치마크</h3><p>버추얼 그룹이 늘어나는 가운데 PLAVE는 상업적 성공의 기준점</p></div>
+    </div>
+    <div class="reveal d2" style="margin-top:34px;padding-top:26px;border-top:1px solid var(--line)">
+      <p class="statement step-in" style="font-size:22px">PLAVE는 “버추얼은 틈새시장”이라는 통념을 깨고,<br><span class="pink">실시간 기술 × K-POP 시스템 × 팬덤 소통</span>이 결합되면 주류 시장에서도 경쟁할 수 있음을 증명했다.</p>
+    </div>
+  </div>
+</section>
+
+<!-- CLOSING -->
+<section class="slide cover" data-sec="">
+  <div class="body">
+    <div class="hero reveal" style="font-size:96px">THANK YOU</div>
+    <div class="hero-sub reveal d1">Q &amp; A</div>
+    <div class="reveal d2" style="margin-top:40px;text-align:left;border-top:1px solid var(--line);padding-top:18px;width:100%;max-width:860px">
+      <div style="font-family:var(--en);font-size:11.5px;font-weight:700;letter-spacing:.2em;color:var(--muted);margin-bottom:8px">REFERENCES</div>
+      <ul class="dash">
+        <li style="font-size:13px">VLAST 공식 홈페이지 (vlast.com) · PLAVE 공식 홈페이지 (plave.global, 멤버 프로필 이미지) · Wikipedia “Plave”</li>
+        <li style="font-size:13px">Epic Games — Introducing PLAVE: the animated Korean boy band powered by Unreal Engine</li>
+        <li style="font-size:13px">KOCCA 기업 디렉터리 · THE VC · CB Insights · Preqin — VLAST 기업·투자 정보</li>
+        <li style="font-size:13px">The Korea Times (2026.06) · Daum 뉴스 (2025.05) 관련 보도</li>
+      </ul>
+      <p class="src" style="margin-top:12px">이 발표자료는 AI(Claude)와 함께 제작했습니다. 수치는 공개 보도 기준이며, <span class="verify">확인 필요</span> 표시는 원자료 대조가 남은 항목입니다.<br>제작 방법 참고: 「PPT 대신 HTML: AI와 함께 만드는 발표 슬라이드」</p>
+    </div>
+  </div>
+</section>
+
+</div></div>
+
+<div class="hint">← → 이동 · ↑↓ 레버/연도 · E 편집 · F 전체화면</div>
+<div class="ctrl"><button class="edit" id="editBtn" title="편집 모드 (E)">✎ 편집</button><button id="prevBtn" aria-label="이전">‹</button><button id="nextBtn" aria-label="다음">›</button></div>
+
+<script>
+  const SECS=['PLAVE','Technology','VLAST','Insight'];
+  const slides=[...document.querySelectorAll('.slide')];
+  const total=slides.length;
+  // inject top bar + footer into each slide
+  slides.forEach((s,i)=>{
+    const sec=s.dataset.sec;
+    const top=document.createElement('div');top.className='topbar';
+    top.innerHTML='<div class="wordmark">VLAST</div><div class="menu">'+SECS.map(x=>'<span class="'+(x===sec?'on':'')+'">'+x+'</span>').join('')+'</div>';
+    s.prepend(top);
+    const f=document.createElement('div');f.className='foot';
+    f.innerHTML='<span>ⓒ PLAVE Corporate Presentation · 2026</span><span class="pg"><b>'+String(i+1).padStart(2,'0')+'</b> / '+String(total).padStart(2,'0')+'</span>';
+    s.append(f);
+  });
+  const deck=document.getElementById('deck');
+  let cur=0;
+
+  // ── 슬라이드 이동 + 클릭할 때마다 하나씩 등장 ──
+  function show(i,fromBack){
+    const prev=cur;
+    cur=Math.max(0,Math.min(total-1,i));
+    slides.forEach((s,k)=>s.classList.toggle('active',k===cur));
+    if(prev!==cur){
+      // 앞으로 들어오면 단계 요소를 숨긴 채 시작, 뒤에서 돌아오면 모두 보인 상태
+      slides[cur].querySelectorAll('.step-in').forEach(el=>el.classList.toggle('shown',!!fromBack));
+      slides.forEach(s=>s.classList.remove('sheet-open'));
+    }
+    document.getElementById('progress').style.width=((cur+1)/total*100)+'%';
+    try{history.replaceState(null,'','#'+(cur+1));}catch(e){}
+    syncVideo();
+  }
+  function next(){
+    const pend=slides[cur].querySelector('.step-in:not(.shown)');
+    if(pend){pend.classList.add('shown');return;}
+    show(cur+1);
+  }
+  function prev(){ show(cur-1,true); }
+
+  // ── 선택 전환: 레버 · 연도 탭 공통 (PDF 사례 1·2·4) ──
+  function select(name,i){
+    const ctl=document.querySelector('[data-sel="'+name+'"]');
+    const btns=[...ctl.querySelectorAll('button')];
+    i=(i+btns.length)%btns.length;
+    btns.forEach((b,k)=>{b.classList.toggle('on',k===i);b.setAttribute('aria-selected',k===i);});
+    ctl.style.setProperty('--i',i);
+    ctl.dataset.cur=i;
+    document.querySelectorAll('[data-for="'+name+'"]').forEach(group=>
+      [...group.children].forEach((p,k)=>p.classList.toggle('on',k===i)));
+  }
+  document.querySelectorAll('[data-sel]').forEach(ctl=>{
+    const btns=[...ctl.querySelectorAll('button')];
+    ctl.style.setProperty('--n',btns.length);
+    ctl.dataset.cur=0;
+    btns.forEach((b,k)=>b.addEventListener('click',()=>select(ctl.dataset.sel,k)));
+  });
+
+  // ── 마우스를 대면 수치 강조 (PDF 사례 5) ──
+  const READ={
+    caligo:{v:'100만+',u:'장',l:'3rd 미니 ‘Caligo Pt.1’ 초동 판매량',s:'2025.02 · 버추얼 그룹 최초, 2025년 보이그룹 최초 밀리언셀러'},
+    plbbuu:{v:'약 110만',u:'장',l:'2nd 싱글 ‘PLBBUU’ 초동 판매량',s:'2025.11 · 커리어 하이 경신'},
+    tour:{v:'6',u:'개 도시',l:'2025 아시아 투어 ‘DASH: Quantum Leap’',s:'서울 · 타이베이 · 홍콩 · 자카르타 · 방콕 · 도쿄'},
+    dome:{v:'2',u:'개 돔',l:'KSPO돔 · 고척스카이돔 매진',s:'버추얼 그룹 최초로 국내 최대급 공연장 매진'},
+    bb:{v:'Global 200',u:'',l:'빌보드 글로벌 차트 진입',s:'2025.02 · Global Excl. US 동시 진입, 버추얼 그룹 최초'},
+    no1:{v:'#1',u:'',l:'음악방송 1위',s:'쇼 챔피언 · 쇼! 음악중심 등'}
+  };
+  const ro=document.getElementById('readout');
+  function readout(key){
+    const d=READ[key];if(!d)return;
+    ro.querySelector('.ro-v').innerHTML=d.v+(d.u?'<small>'+d.u+'</small>':'');
+    ro.querySelector('.ro-l').textContent=d.l;
+    ro.querySelector('.ro-s').textContent=d.s;
+    ro.classList.remove('flash');void ro.offsetWidth;ro.classList.add('flash');
+    document.querySelectorAll('[data-read]').forEach(el=>el.classList.toggle('on',el.dataset.read===key));
+  }
+  document.querySelectorAll('[data-read]').forEach(el=>{
+    ['mouseenter','focus','click'].forEach(ev=>el.addEventListener(ev,()=>readout(el.dataset.read)));
+  });
+  readout('caligo');
+
+  // ── 세부 패널 (PDF 사례 3) ──
+  const SHEET=[
+    {t:'캡처',en:'CAPTURE',d:'멤버가 마커가 달린 수트를 입고 움직이면 카메라가 마커 위치로 전신 동작을 기록합니다. 얼굴은 페이셜 캡처로 표정과 입모양을, 목소리는 마이크로 동시에 받습니다.',
+     p:['전신 — 마커 수트 기반 모션캡처','얼굴 — 표정 · 립싱크 캡처','음성 — 라이브 보컬 동시 수집'],s:'장비 구성 · 카메라 수 등 세부 사양은 공개 자료로 <span class="verify">확인 필요</span>'},
+    {t:'보정',en:'CALIBRATION',d:'마커가 가려지거나 위치가 어긋나면 캐릭터 동작이 튑니다. VLAST는 마커 위치 오차를 바로잡는 캘리브레이션 도구를 자체 개발해 라이브에서도 안정적인 움직임을 만듭니다.',
+     p:['마커 위치 오차 보정 — 자체 개발 도구','사람과 캐릭터의 체형 차이 보정','장시간 라이브 방송의 안정성 확보'],s:'출처: Epic Games 언리얼 엔진 스포트라이트'},
+    {t:'리타기팅',en:'RETARGETING',d:'사람의 골격 데이터를 비율이 다른 캐릭터 골격에 옮겨 담는 단계입니다. 동작과 동작 사이를 자연스럽게 잇는 애니메이션 전환 솔루션도 자체 개발했습니다.',
+     p:['사람 골격 → 캐릭터 골격 매핑','애니메이션 전환 솔루션 — 자체 개발','손가락 · 군무 디테일 유지'],s:'출처: Epic Games 언리얼 엔진 스포트라이트'},
+    {t:'실시간 렌더링',en:'RENDERING',d:'언리얼 엔진 안에서 의상과 헤어의 물리 시뮬레이션, 조명과 이펙트를 실시간으로 처리합니다. 후반 작업을 기다리지 않고 바로 완성 화면이 나옵니다.',
+     p:['의상 · 헤어 시뮬레이션을 엔진에서 처리','조명 · 이펙트 실시간 합성','셀 셰이딩 룩 — 애니메이션풍 비주얼'],s:'출처: Epic Games 언리얼 엔진 스포트라이트'},
+    {t:'송출',en:'BROADCAST',d:'한 번 만든 실시간 파이프라인을 라이브 방송, 뮤직비디오, 음악방송 무대, 콘서트 LED 화면까지 그대로 활용합니다.',
+     p:['라이브 방송 — 팬과 실시간 소통','음악방송 · 콘서트 무대 — LED 화면 송출','MV · 숏폼 — 같은 데이터로 제작'],s:'플랫폼별 운영 방식은 공개 자료로 <span class="verify">확인 필요</span>'}
+  ];
+  const pipeSlide=document.getElementById('pipeSlide');
+  let sheetIdx=0;
+  function openSheet(i){
+    sheetIdx=(i+SHEET.length)%SHEET.length;const d=SHEET[sheetIdx];const sh=pipeSlide.querySelector('.sheet');
+    sh.querySelector('.s-n').textContent='STEP '+String(sheetIdx+1).padStart(2,'0');
+    sh.querySelector('.s-t').textContent=d.t;
+    sh.querySelector('.s-en').textContent=d.en;
+    sh.querySelector('.s-desc').textContent=d.d;
+    sh.querySelector('.s-pts').innerHTML=d.p.map(x=>'<li>'+x+'</li>').join('');
+    sh.querySelector('.s-src').innerHTML=d.s;
+    pipeSlide.classList.add('sheet-open');
+    sh.querySelector('.close').focus({preventScroll:true});
+  }
+  function closeSheet(){
+    if(!pipeSlide.classList.contains('sheet-open'))return false;
+    pipeSlide.classList.remove('sheet-open');
+    const b=pipeSlide.querySelector('[data-sheet="'+sheetIdx+'"]');b&&b.focus({preventScroll:true});
+    return true;
+  }
+  pipeSlide.querySelectorAll('[data-sheet]').forEach(b=>b.addEventListener('click',()=>openSheet(+b.dataset.sheet)));
+  pipeSlide.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closeSheet));
+  pipeSlide.querySelectorAll('[data-sheet-step]').forEach(b=>b.addEventListener('click',()=>openSheet(sheetIdx+ +b.dataset.sheetStep)));
+
+  // ── 편집 모드 (PDF p23): 화면에서 글자 고치기 → 완료 시 HTML 내려받기 ──
+  let editing=false;
+  const editTargets=()=>document.querySelectorAll('.slide .body');
+  function setEdit(on){
+    editing=on;document.body.classList.toggle('editing',on);
+    editTargets().forEach(b=>on?b.setAttribute('contenteditable','true'):b.removeAttribute('contenteditable'));
+    if(!on&&document.activeElement)document.activeElement.blur();
+  }
+  function saveHTML(){
+    const clone=document.documentElement.cloneNode(true);
+    clone.querySelectorAll('.topbar,.foot').forEach(n=>n.remove());
+    clone.querySelectorAll('[contenteditable]').forEach(n=>n.removeAttribute('contenteditable'));
+    clone.querySelector('body').classList.remove('editing');
+    clone.querySelectorAll('.slide').forEach((s,i)=>{s.classList.toggle('active',i===0);s.classList.remove('sheet-open');});
+    clone.querySelectorAll('.step-in').forEach(n=>n.classList.remove('shown'));
+    const v=clone.querySelector('#covervid');if(v)v.removeAttribute('src');
+    const yb=clone.querySelector('#ytbg');if(yb)yb.remove();
+    clone.querySelectorAll('script[src*="youtube"],script[src*="www-widgetapi"]').forEach(n=>n.remove());
+    const bgc=clone.querySelector('#bgvideo');if(bgc)bgc.classList.remove('playing');
+    clone.querySelector('#deck').removeAttribute('style');
+    clone.querySelector('#progress').removeAttribute('style');
+    const html='<!DOCTYPE html>\n'+clone.outerHTML;
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));
+    a.download='PLAVE_presentation_interactive_edited.html';
+    document.body.appendChild(a);a.click();a.remove();
+  }
+  document.getElementById('editBtn').onclick=()=>setEdit(!editing);
+  document.getElementById('editCancel').onclick=()=>setEdit(false);
+  document.getElementById('editDone').onclick=()=>{setEdit(false);saveHTML();};
+
+  // ── Cover background video: muted, loops 1:00–2:00 ──
+  // 1순위: 같은 폴더의 로컬 mp4 / 실패 시: 유튜브 임베드로 대체
+  const YT_ID='YXCYFujG2iU', V_START=60, V_END=120;
+  const bg=document.getElementById('bgvideo');
+  const vid=document.getElementById('covervid');
+  let mode='local', segStart=V_START, segEnd=V_END;
+  let ytp=null, ytReady=false;
+  function syncVideo(){
+    if(mode==='local'){
+      if(!vid||!vid.readyState)return;
+      if(cur===0){vid.play().catch(()=>{});}else{vid.pause();}
+    }else if(ytReady){
+      try{ cur===0 ? ytp.playVideo() : ytp.pauseVideo(); }catch(e){}
+    }
+  }
+  if(vid){
+    vid.muted=true;
+    const onMeta=()=>{
+      // 영상이 2:00보다 짧으면(이미 잘라둔 클립) 전체를 반복
+      if(vid.duration<V_END){segStart=0;segEnd=vid.duration;}
+      vid.currentTime=segStart;
+      syncVideo();
+    };
+    vid.addEventListener('loadedmetadata',onMeta);
+    vid.addEventListener('timeupdate',()=>{ if(vid.currentTime>=segEnd-0.05||vid.currentTime<segStart-0.5){vid.currentTime=segStart;} });
+    vid.addEventListener('ended',()=>{vid.currentTime=segStart;if(cur===0)vid.play().catch(()=>{});});
+    vid.addEventListener('playing',()=>bg.classList.add('playing'));
+    vid.addEventListener('error',startYouTube);
+    // 더블클릭(file://)은 파일을 직접 재생.
+    // 서버(http)로 열면 구간 이동을 못 하는 서버가 있어 영상을 통째로 받아 메모리에서 재생
+    const file=vid.dataset.src;
+    if(location.protocol.startsWith('http')){
+      fetch(file).then(r=>{if(!r.ok)throw 0;return r.blob();})
+        .then(b=>{vid.src=URL.createObjectURL(b);})
+        .catch(()=>{vid.src=file;});
+    }else{ vid.src=file; }
+  }else{startYouTube();}
+
+  function startYouTube(){
+    if(mode==='yt')return;
+    mode='yt';
+    if(vid)vid.remove();
+    const holder=document.createElement('div');holder.id='ytbg';bg.appendChild(holder);
+    const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s);
+  }
+  window.onYouTubeIframeAPIReady=function(){
+    ytp=new YT.Player('ytbg',{
+      videoId:YT_ID,
+      playerVars:{autoplay:1,mute:1,controls:0,start:V_START,end:V_END,playsinline:1,rel:0,
+        disablekb:1,fs:0,iv_load_policy:3,modestbranding:1,
+        origin:location.origin.startsWith('http')?location.origin:undefined},
+      events:{
+        onReady:e=>{e.target.mute();ytReady=true;syncVideo();},
+        onStateChange:e=>{
+          if(e.data===YT.PlayerState.PLAYING)bg.classList.add('playing');
+          if(e.data===YT.PlayerState.ENDED){e.target.seekTo(V_START,true);if(cur===0)e.target.playVideo();}
+        },
+        onError:()=>bg.remove()
+      }
+    });
+  };
+
+  function fit(){deck.style.transform='scale('+Math.min(innerWidth/1300,innerHeight/740)+')';}
+
+  // ── 키보드 ──
+  document.addEventListener('keydown',e=>{
+    if(editing){ if(e.key==='Escape'){e.preventDefault();setEdit(false);} return; }
+    if(e.key==='Escape'){ if(closeSheet())e.preventDefault(); return; }
+    const t=e.target;
+    const onControl=t&&t.closest&&t.closest('button,[role=button],input,label');
+    if((e.key==='Enter'||e.key===' ')&&onControl)return;   // 버튼 위에서는 버튼 동작 우선
+    if(e.key==='ArrowUp'||e.key==='ArrowDown'){
+      const ctl=slides[cur].querySelector('[data-sel]');
+      if(ctl){e.preventDefault();select(ctl.dataset.sel,(+ctl.dataset.cur||0)+(e.key==='ArrowDown'?1:-1));}
+      return;
+    }
+    if(['ArrowRight','PageDown',' ','Enter'].includes(e.key)){e.preventDefault();closeSheet();next();}
+    else if(['ArrowLeft','PageUp','Backspace'].includes(e.key)){e.preventDefault();prev();}
+    else if(e.key==='Home')show(0);
+    else if(e.key==='End')show(total-1);
+    else if(e.key.toLowerCase()==='e'){e.preventDefault();setEdit(true);}
+    else if(e.key.toLowerCase()==='f'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();}
+  });
+
+  // 목차 클릭 → 해당 구분 슬라이드로 이동 (목차 순서 = 구분 슬라이드 순서)
+  const dividers=slides.filter(s=>s.classList.contains('divider'));
+  document.querySelectorAll('.agenda .row').forEach((row,i)=>{
+    const target=slides.indexOf(dividers[i]);
+    if(target<0)return;
+    row.setAttribute('role','button');row.tabIndex=0;
+    row.addEventListener('click',()=>{
+      show(target);
+    });
+    row.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();row.click();}});
+  });
+  document.getElementById('prevBtn').onclick=prev;
+  document.getElementById('nextBtn').onclick=next;
+  let tx=null;
+  addEventListener('touchstart',e=>{tx=e.touches[0].clientX},{passive:true});
+  addEventListener('touchend',e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx;if(Math.abs(dx)>50)(dx<0?next:prev)();tx=null;});
+  addEventListener('resize',fit);fit();
+  const h=parseInt(location.hash.slice(1));show(isNaN(h)?0:h-1);
+</script>
+
+
+</body></html>
